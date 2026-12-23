@@ -1,55 +1,65 @@
+# InvestGuru – Stock Market Analysis and Prediction
 
-# 📈 InvestGuru: Live Stock Analysis & Prediction System
+InvestGuru compares historical stock performance and tests a simple forecasting question. Can a long short-term memory (LSTM) network estimate the next closing price more accurately than repeating the last close?
 
-**InvestGuru** is a real-time stock market analysis and comparison tool designed to help users visualize and understand the performance of major stocks such as Apple, Microsoft, and Google. The system calculates Holding Period Return (HPR), analyzes price movements, and presents visual comparisons to aid in better investment decisions. It also lays the foundation for future stock prediction using machine learning.
+[Analysis notebook](InvestGuru.ipynb) · [Prediction module](predict.py) · [Published paper](https://www.ijfmr.com/papers/2024/2/15402.pdf)
 
-## 🔧 Features
+![Historical Google prices and one-step LSTM estimates for December 2007 through October 2008](docs/forecast.png)
 
-* Live stock data fetching using Yahoo Finance
-* Visual comparison of HPR among selected companies
-* Trend analysis of daily returns
-* Price movement tracking through High, Low, and Adjusted Close values
-* Clean visualizations for intuitive analysis
-* Future-ready architecture to add prediction models like LSTM
+## Example results
 
-## 📊 Visual Outputs
+A CPU run with the default settings used 1,047 historical Google observations from Matplotlib's bundled sample, August 2004 to October 2008. The last 210 observations were held out. Errors are in the same units as the input prices.
 
-* Pie chart for HPR comparison between companies
-* Line graph showing daily stock returns over time
-* Combined chart of High, Low, and Adjusted Close prices
+| Method | Mean absolute error | Root mean squared error |
+| --- | ---: | ---: |
+| Previous close | 10.66 | 14.98 |
+| LSTM | 10.99 | 15.30 |
 
-## 🛠 Technologies Used
+The previous close performed better on both measures. The lines overlap closely because each estimate starts from the latest observed price. The chart shows a sequence of one-step estimates, not a forecast of the entire period made in advance.
 
-* Python
-* Pandas
-* NumPy
-* Matplotlib
-* yFinance
+## Quick start
 
-## ▶️ How to Use
+Tested with Python 3.12. Run these commands from the repository folder in Windows PowerShell.
 
-1. Clone the repository from GitHub.
-2. Install the required Python libraries.
-3. Run the Jupyter Notebook or Python script.
-4. View live stock data, visual comparisons, and analysis plots.
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe predict.py
+.\.venv\Scripts\python.exe -m unittest -v
+```
 
-## 🚀 Future Enhancements
+On Linux or macOS, create the environment with `python3.12 -m venv .venv` and use `.venv/bin/python` for the remaining commands. For the interactive notebook, install JupyterLab in the same environment and open InvestGuru.ipynb.
 
-* Integrate LSTM or other machine learning models for stock prediction
-* Add portfolio-level analysis and risk metrics
-* Develop an interactive web dashboard using Streamlit or Dash
-* Include support for Indian and other global markets
+### Choose an input
 
-## 👨‍💻 Author
+The default example works offline after installation. The following examples assume the environment is activated.
 
-**Christy John**
-MCA Student | Software Developer Aspirant
-GitHub: https://github.com/ChristyJohn06
-LinkedIn: www.linkedin.com/in/christy-john-4ab98224a
+```sh
+python predict.py --ticker AAPL --start 2020-01-01 --end 2024-01-01 --out outputs/apple
+python predict.py --csv prices.csv --lookback 30 --epochs 12 --out outputs/local
+```
 
+Yahoo Finance requests use yfinance and exclude the end date. Data availability depends on the provider. For a local CSV, use one row per trading session with a unique ISO Date and a positive Adj Close or Close. Adjusted prices take priority. Missing prices are dropped. Raw Close can contain split jumps and excludes dividend adjustments. Use at least 100 observations with varying returns for the default settings.
 
-## 📄 License
+## How it works
 
-This project is licensed under the MIT License. You are free to use, modify, and distribute it for personal or commercial purposes.
+1. Sort prices by date, calculate daily and log returns, and measure drawdown from the running peak. The notebook also compares cumulative returns across common trading dates. It avoids adding dividends twice when using adjusted prices.
+2. Reserve the last 20% of prices for evaluation. Fit the log-return mean and standard deviation on training data alone.
+3. Train a 16-unit PyTorch LSTM and linear output layer on 30-return windows for 12 epochs with Adam and mean squared error. The default seed is 42.
+4. Keep the weights fixed during evaluation. Convert each predicted log return to a price using the previous observed close. Use the final window to estimate the next observation after the data ends.
 
----
+Each run writes analysis.csv, predictions.csv, metrics.json and forecast.png to the output folder. Reusing a folder replaces its results. The estimate follows the last data point, which may be historical. No trading strategy, transaction costs or profitability evaluation is included.
+
+## Project background
+
+InvestGuru began as a BCA team project at Yuvakshetra Institute of Management Studies, University of Calicut. The academic team comprised Sanjay U Menon, Mrithul Rajesh R, Christy John and Veena V Nair.
+
+The original [stock analysis](Stock.ipynb) and [dividend comparison](Stock_Comparing_Dividend.ipynb) notebooks remain as historical records. They include saved errors and outdated calculations. Use InvestGuru.ipynb for the updated workflow. The PyTorch implementation and benchmark are a later extension. The report also discussed random forests and support vector machines. This release evaluates the LSTM against a previous-close baseline.
+
+**Publication** — Veena V Nair, Mrithul Rajesh R, Sanjay U Menon, Christy John and Praveen S. [InvestGuru](https://www.ijfmr.com/papers/2024/2/15402.pdf), International Journal for Multidisciplinary Research, 2024.
+
+**Repository maintainer** — [Christy John](https://github.com/ChristyJohn06), MCA graduate.
+
+## License
+
+MIT, as stated in the original repository. Third-party data remains subject to its providers' terms.
